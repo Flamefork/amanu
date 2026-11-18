@@ -258,7 +258,10 @@ enum TrackCompressor {
         }
 
         let rates = [try probe(mic), try probe(system)].compactMap { $0?.sourceRate }
-        guard let rate = rates.max() else { throw CompressionError.noUsableTracks }
+        guard let highestRate = rates.max() else { throw CompressionError.noUsableTracks }
+        // macOS's AAC encoder rejects 96 kHz (ExtAudioFileWrite fails with -50),
+        // and an audio interface left at 96 kHz records the mic at that rate.
+        let rate = min(highestRate, 48_000)
         guard let stereo = AVAudioFormat(
             commonFormat: .pcmFormatFloat32,
             sampleRate: rate,
