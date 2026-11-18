@@ -20,9 +20,9 @@ struct TrackCompressorTests {
         frequency: Double,
         leadingSilence: Double = 0,
         channels: AVAudioChannelCount = 1,
-        pan: Pan = .both
+        pan: Pan = .both,
+        rate: Double
     ) throws {
-        let rate = 48000.0
         let format = AVAudioFormat(
             commonFormat: .pcmFormatFloat32, sampleRate: rate,
             channels: channels, interleaved: false)!
@@ -55,14 +55,17 @@ struct TrackCompressorTests {
     }
 
     /// A mono mic track and a stereo system track, as the recorders write them.
-    private func makeTwoTrackSession(systemPan: Pan = .both) throws -> URL {
+    private func makeTwoTrackSession(
+        systemPan: Pan = .both, micRate: Double = 48000, systemRate: Double = 48000
+    ) throws -> URL {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("amanu-stereo-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try writePCM(dir.appendingPathComponent("mic.caf"), seconds: 3, frequency: 220)
+        try writePCM(
+            dir.appendingPathComponent("mic.caf"), seconds: 3, frequency: 220, rate: micRate)
         try writePCM(
             dir.appendingPathComponent("system.caf"), seconds: 2, frequency: 660,
-            channels: 2, pan: systemPan)
+            channels: 2, pan: systemPan, rate: systemRate)
         try JSONSerialization.data(withJSONObject: [
             "files": ["mic": "mic.caf", "system": "system.caf"],
             "start_offset_ms": ["mic": 0, "system": 500],
@@ -198,6 +201,25 @@ struct TrackCompressorTests {
     private func meta(in dir: URL) throws -> [String: Any] {
         let data = try Data(contentsOf: dir.appendingPathComponent("meta.json"))
         return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    /// The AAC encoder refuses 96 kHz, so an interface running at 96 kHz used
+    /// to leave a gigabyte an hour of PCM behind every meeting. The interface
+    /// can run the call audio at 96 kHz too, so the archive rate must not come
+    /// from the slower track.
+    @Test("A 96 kHz mic track is archived at 48 kHz", arguments: [48000.0, 96000.0])
+    func highRateMicIsArchivedAt48kHz(systemRate: Double) throws {
+        let dir = try makeTwoTrackSession(micRate: 96000, systemRate: systemRate)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        TrackCompressor.compress(sessionDir: dir)
+
+        let archive = dir.appendingPathComponent("audio.m4a")
+        let archivedFile = try AVAudioFile(forReading: archive)
+        #expect(archivedFile.processingFormat.sampleRate == 48000)
+        #expect(try peak(in: archive, channel: 0, from: 0.7, to: 1.2) > 0.2)
+        #expect(try peak(in: archive, channel: 1, from: 0.7, to: 1.2) > 0.2)
+        #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("mic.caf").path))
     }
 
     @Test("An unreadable track is left alone rather than replaced")
