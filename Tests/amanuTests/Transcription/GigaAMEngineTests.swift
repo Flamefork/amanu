@@ -53,8 +53,13 @@ struct GigaAMEngineTests {
             chunkDuration: 0.01)
         try await engine.prepare()
 
-        await #expect(throws: GigaAMEngine.EngineError.self) {
-            try await engine.transcribe(try makeAudio(seconds: 1))
+        let audio = try makeAudio(seconds: 1)
+        let error = await #expect(throws: GigaAMEngine.EngineError.self) {
+            try await engine.transcribe(audio)
+        }
+        guard case .invalidChunkDuration = error else {
+            Issue.record("expected invalidChunkDuration, got \(String(describing: error))")
+            return
         }
     }
 
