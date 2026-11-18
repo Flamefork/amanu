@@ -26,6 +26,43 @@ struct GigaAMEngineTests {
         #expect(segments.map(\.text) == ["фрагмент", "фрагмент", "фрагмент"])
     }
 
+    /// A meeting whose length left 203 samples after the last full chunk
+    /// failed to transcribe at all: transcribe.cpp rejects input shorter than
+    /// one 20 ms window as an invalid argument.
+    @Test("A tail shorter than 20 ms is not handed to GigaAM")
+    func tailShorterThanOneWindowIsSkipped() async throws {
+        let audio = try makeAudio(seconds: 20 + 203.0 / 16_000)
+        let runtime = RecordingGigaAMRuntime()
+        let engine = GigaAMEngine(
+            modelStore: try fixtureStore(),
+            runtime: runtime,
+            chunkDuration: 20)
+
+        try await engine.prepare()
+        let segments = try await engine.transcribe(audio)
+
+        #expect(await runtime.sampleCounts == [320_000])
+        #expect(segments.map(\.end) == [20])
+    }
+
+    @Test("A chunk duration shorter than 20 ms is rejected, not silently skipped")
+    func chunkShorterThanOneWindowIsRejected() async throws {
+        let engine = GigaAMEngine(
+            modelStore: try fixtureStore(),
+            runtime: RecordingGigaAMRuntime(),
+            chunkDuration: 0.01)
+        try await engine.prepare()
+
+        let audio = try makeAudio(seconds: 1)
+        let error = await #expect(throws: GigaAMEngine.EngineError.self) {
+            try await engine.transcribe(audio)
+        }
+        guard case .invalidChunkDuration = error else {
+            Issue.record("expected invalidChunkDuration, got \(String(describing: error))")
+            return
+        }
+    }
+
     @Test("GigaAM runtime failures remain retryable")
     func runtimeFailureIsRetryable() async throws {
         let engine = GigaAMEngine(

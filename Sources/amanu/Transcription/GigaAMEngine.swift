@@ -32,7 +32,7 @@ actor GigaAMEngine: TranscriptionEngine {
             case .unreadableAudio(let url, let error):
                 return "unreadable or empty audio \(url.lastPathComponent)"
                     + (error.map { ": \($0)" } ?? "")
-            case .invalidChunkDuration: return "GigaAM chunk duration must be greater than zero"
+            case .invalidChunkDuration: return "GigaAM chunk duration must be at least 20 ms"
             }
         }
     }
@@ -44,6 +44,7 @@ actor GigaAMEngine: TranscriptionEngine {
     private let modelStore: GigaAMModelStore
     private let runtime: any GigaAMRuntime
     private let maximumSamples: Int
+    private static let minimumSamples = 320
     private let progress: @Sendable (Progress) -> Void
 
     init(
@@ -67,7 +68,7 @@ actor GigaAMEngine: TranscriptionEngine {
     }
 
     func transcribe(_ audio: URL) async throws -> [TranscriptSegment] {
-        guard maximumSamples > 0 else { throw EngineError.invalidChunkDuration }
+        guard maximumSamples >= Self.minimumSamples else { throw EngineError.invalidChunkDuration }
         let reader: WhisperPCMReader
         do {
             reader = try WhisperPCMReader(audio: audio, maximumSamples: maximumSamples)
@@ -89,9 +90,13 @@ actor GigaAMEngine: TranscriptionEngine {
             }
             try Task.checkCancellation()
             let start = Double(processed) / 16_000
+            processed += samples.count
+            // transcribe.cpp rejects anything shorter than one 20 ms window as
+            // an invalid argument, which would fail the whole track over a
+            // leftover too short to hold a word.
+            guard samples.count >= Self.minimumSamples else { continue }
             let text = try await runtime.transcribe(samples: samples)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
-            processed += samples.count
             if !text.isEmpty {
                 result.append(.init(
                     start: start,
