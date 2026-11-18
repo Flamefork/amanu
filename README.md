@@ -1,10 +1,11 @@
 # Amanu
 
-> **This is a personal fork.** It carries one fix that is not in the upstream
+> **This is a personal fork.** It carries fixes that are not in the upstream
 > release yet — [raw capture records silence from a multichannel audio
-> interface](https://github.com/flamefork/amanu/commit/eba46e8e9bbb828cd7d3d99a6e8baac5bbec7e55)
-> — and a way to build and install the app on one Mac with Command Line Tools
-> only. For everything else, use [gsamat/amanu](https://github.com/gsamat/amanu).
+> interface](https://github.com/flamefork/amanu/commit/eba46e8e9bbb828cd7d3d99a6e8baac5bbec7e55);
+> a meeting recorded at 96 kHz keeps its PCM because the AAC encoder rejects
+> that rate (branch `archive-high-rate-mic`) — and a way to build and install
+> the app on one Mac with Command Line Tools only. For everything else, use [gsamat/amanu](https://github.com/gsamat/amanu).
 > See [Building this fork](#building-this-fork) below.
 
 **Records and transcribes online meetings. Automatically.**
