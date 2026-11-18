@@ -45,6 +45,7 @@ actor GigaAMEngine: TranscriptionEngine {
     private let runtime: any GigaAMRuntime
     private let languagePolicy: TranscriptionLanguagePolicy
     private let maximumSamples: Int
+    private static let minimumSamples = 320
     private let progress: @Sendable (Progress) -> Void
 
     init(
@@ -92,9 +93,13 @@ actor GigaAMEngine: TranscriptionEngine {
             }
             try Task.checkCancellation()
             let start = Double(processed) / 16_000
+            processed += samples.count
+            // transcribe.cpp rejects anything shorter than one 20 ms window as
+            // an invalid argument, which would fail the whole track over a
+            // leftover too short to hold a word.
+            guard samples.count >= Self.minimumSamples else { continue }
             let text = try await runtime.transcribe(samples: samples)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
-            processed += samples.count
             if !text.isEmpty {
                 result.append(.init(
                     start: start,
