@@ -638,10 +638,18 @@ Tests run with Command Line Tools once they are told where Swift Testing is:
 
 ```sh
 F=/Library/Developer/CommandLineTools/Library/Developer/Frameworks
-swift test -Xswiftc -F -Xswiftc $F -Xlinker -F -Xlinker $F \
+swift test --build-system native -Xswiftc -F -Xswiftc $F -Xlinker -F -Xlinker $F \
   -Xlinker -rpath -Xlinker $F \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/usr/lib
+  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/usr/lib \
+  --filter GigaAMEngineTests   # the suites the change touches
 ```
+
+`--build-system native` matters with Swift 6.4: its default build system cannot
+find the `TestingMacros` plugin, and every test file fails to compile.
+
+The full suite, without `--filter`, opens windows on the screen and gets in the
+way of whoever is working at this Mac. Run the suites a change touches; run the
+full suite only when the Mac's owner has agreed to it and to when.
 
 To take a new upstream release, merge it and reinstall:
 
