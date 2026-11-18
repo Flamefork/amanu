@@ -32,7 +32,7 @@ actor GigaAMEngine: TranscriptionEngine {
             case .unreadableAudio(let url, let error):
                 return "unreadable or empty audio \(url.lastPathComponent)"
                     + (error.map { ": \($0)" } ?? "")
-            case .invalidChunkDuration: return "GigaAM chunk duration must be greater than zero"
+            case .invalidChunkDuration: return "GigaAM chunk duration must be at least 20 ms"
             }
         }
     }
@@ -68,7 +68,7 @@ actor GigaAMEngine: TranscriptionEngine {
     }
 
     func transcribe(_ audio: URL) async throws -> [TranscriptSegment] {
-        guard maximumSamples > 0 else { throw EngineError.invalidChunkDuration }
+        guard maximumSamples >= Self.minimumSamples else { throw EngineError.invalidChunkDuration }
         let reader: WhisperPCMReader
         do {
             reader = try WhisperPCMReader(audio: audio, maximumSamples: maximumSamples)

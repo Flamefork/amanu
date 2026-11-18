@@ -45,6 +45,19 @@ struct GigaAMEngineTests {
         #expect(segments.map(\.end) == [20])
     }
 
+    @Test("A chunk duration shorter than 20 ms is rejected, not silently skipped")
+    func chunkShorterThanOneWindowIsRejected() async throws {
+        let engine = GigaAMEngine(
+            modelStore: try fixtureStore(),
+            runtime: RecordingGigaAMRuntime(),
+            chunkDuration: 0.01)
+        try await engine.prepare()
+
+        await #expect(throws: GigaAMEngine.EngineError.self) {
+            try await engine.transcribe(try makeAudio(seconds: 1))
+        }
+    }
+
     @Test("GigaAM runtime failures remain retryable")
     func runtimeFailureIsRetryable() async throws {
         let engine = GigaAMEngine(
