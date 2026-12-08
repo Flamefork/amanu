@@ -1,10 +1,10 @@
 # Amanu
 
 > **This is a personal fork.** It carries one fix that is not in the upstream
-> release yet — [raw capture records silence from a multichannel audio
-> interface](https://github.com/flamefork/amanu/commit/eba46e8e9bbb828cd7d3d99a6e8baac5bbec7e55)
-> — and a way to build and install the app on one Mac with Command Line Tools
-> only. For everything else, use [gsamat/amanu](https://github.com/gsamat/amanu).
+> release yet — GigaAM fails a whole track when its last chunk is shorter than
+> 20 ms (branch `gigaam-short-tail`) — and a way to build and install the app on
+> one Mac with Command Line Tools only. For everything else, use
+> [gsamat/amanu](https://github.com/gsamat/amanu).
 > See [Building this fork](#building-this-fork) below.
 
 **Records and transcribes online meetings. Automatically.**
@@ -676,19 +676,27 @@ Tests run with Command Line Tools once they are told where Swift Testing is:
 
 ```sh
 F=/Library/Developer/CommandLineTools/Library/Developer/Frameworks
-swift test -Xswiftc -F -Xswiftc $F -Xlinker -F -Xlinker $F \
+swift test --build-system native -Xswiftc -F -Xswiftc $F -Xlinker -F -Xlinker $F \
   -Xlinker -rpath -Xlinker $F \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/usr/lib
+  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/usr/lib \
+  --filter GigaAMEngineTests   # the suites the change touches
 ```
+
+`--build-system native` matters with Swift 6.4: its default build system cannot
+find the `TestingMacros` plugin, and every test file fails to compile.
+
+The full suite, without `--filter`, opens windows on the screen and gets in the
+way of whoever is working at this Mac. Run the suites a change touches; run the
+full suite only when the Mac's owner has agreed to it and to when.
 
 To take a new upstream release, merge it and reinstall:
 
 ```sh
 git fetch upstream --tags
-git merge v0.6.6            # the new release tag
+git merge v0.6.7            # the new release tag
 make install-local
 ```
 
-Once upstream ships the fix, the conflict in `MicRecorder.swift` resolves to
+Once upstream ships the fix, the conflict in `GigaAMEngine.swift` resolves to
 upstream's version. To go back to the upstream build entirely, install the DMG
 from [amanu.me](https://amanu.me/); macOS asks for the permissions once more.
